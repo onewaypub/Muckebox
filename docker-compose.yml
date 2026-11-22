@@ -33,6 +33,10 @@ services:
       # localhost (this computer only) or one IPv4 address of this host.
       # Remove the "#" to use it.
       # LISTEN: "all"
+      # Only if you open Muckebox through a reverse proxy in your home
+      # network (e.g. HTTPS under its own name): the address you type in
+      # the browser. Remove the "#" to use it.
+      # PUBLIC_URL: "https://muckebox.home.example"
       TZ: "Europe/Berlin"
 
     volumes:

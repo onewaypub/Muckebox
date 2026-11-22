@@ -205,6 +205,7 @@ is set with environment variables:
 |---|---|---|
 | `PORT` | `8484` | HTTP port (1024–65535). Ports 1400–1499 (Sonos), the Synology DSM ports 5000, 5001 and 5357, and ports that browsers block are rejected. |
 | `LISTEN` | `all` | Where Muckebox can be reached: `all` (the whole network, needed for tablets), `localhost` (this computer only, e.g. for trying it out) or one IPv4 address of the host. |
+| `PUBLIC_URL` | – | Only behind a reverse proxy in your home network (e.g. HTTPS under its own name): the address you type in the browser, e.g. `https://muckebox.home.example`. Without it, saving on the parents' page fails there with „Die Anfrage wurde aus Sicherheitsgründen abgelehnt.“ |
 | `DATA_DIR` | `/data` | Directory for the settings, the tile library and cover images. |
 | `TZ` | system | Time zone for the usage times, e.g. `Europe/Berlin`. The parents' page shows the clock and can take over the zone of the parent's browser instead. |
 

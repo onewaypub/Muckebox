@@ -184,6 +184,30 @@ def test_same_origin_mutation_is_allowed(admin):
     assert response.status_code == 201
 
 
+def test_mutation_through_the_reverse_proxy_named_in_public_url_is_allowed(make_services):
+    from muckebox.web import create_app
+
+    services = make_services(PUBLIC_URL="https://muckebox.home.example")
+    client = create_app(services).test_client()
+    services.runtime.poll_transport()
+    assert login(client).status_code == 200
+    body = {"source": "favorite", "item_id": "FV:2/1"}
+    proxied = {**POST, "Origin": "https://muckebox.home.example"}
+    assert client.post("/api/admin/tiles", json=body, headers=proxied).status_code == 201
+    other = {**POST, "Origin": "https://evil.example.com"}
+    response = client.post("/api/admin/tiles", json=body, headers=other)
+    assert (response.status_code, response.get_json()["error"]["code"]) == (403, "origin_mismatch")
+
+
+def test_reverse_proxy_origin_is_refused_without_public_url(admin):
+    response = admin.post(
+        "/api/admin/tiles",
+        json={"source": "favorite", "item_id": "FV:2/1"},
+        headers={**POST, "Origin": "https://muckebox.home.example"},
+    )
+    assert (response.status_code, response.get_json()["error"]["code"]) == (403, "origin_mismatch")
+
+
 def test_bad_login_body(client):
     assert client.post("/api/admin/login", data="x", headers=POST).status_code == 400
     assert client.post("/api/admin/login", json={"pin": 1234}, headers=POST).status_code == 400

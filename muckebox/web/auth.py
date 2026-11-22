@@ -178,7 +178,11 @@ def _same_origin() -> bool:
         return True  # same-origin requests from older browsers may omit it
     host = urlsplit(request.host_url)
     sent = urlsplit(origin)
-    return (sent.scheme, sent.netloc) == (host.scheme, host.netloc)
+    if (sent.scheme, sent.netloc) == (host.scheme, host.netloc):
+        return True
+    # Behind a reverse proxy the browser's address differs from ours.
+    public = current_app.extensions["muckebox"].settings.public_origin
+    return public is not None and origin.lower().rstrip("/") == public
 
 
 def require_admin(view: Callable[..., Any]) -> Callable[..., Any]:

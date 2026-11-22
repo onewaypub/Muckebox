@@ -81,3 +81,38 @@ def test_listen(value, expected):
 def test_invalid_listen_is_fatal(value):
     with pytest.raises(FatalConfigError, match="LISTEN"):
         load_settings({**BASE, "LISTEN": value})
+
+
+def test_public_url_is_unset_by_default():
+    assert load_settings(BASE).public_origin is None
+
+
+@pytest.mark.parametrize(
+    ("url", "origin"),
+    [
+        ("https://Muckebox.Home.Example/", "https://muckebox.home.example"),
+        (" https://muckebox.home.example ", "https://muckebox.home.example"),
+        ("https://muckebox.home.example:443", "https://muckebox.home.example"),
+        ("https://nas.local:8443", "https://nas.local:8443"),
+        ("http://192.168.1.5:80", "http://192.168.1.5"),
+    ],
+)
+def test_public_url_becomes_an_origin(url, origin):
+    assert load_settings({**BASE, "PUBLIC_URL": url}).public_origin == origin
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "muckebox.home.example",
+        "ftp://muckebox.home.example",
+        "https://",
+        "https://muckebox.home.example/admin",
+        "https://user:pw@muckebox.home.example",
+        "https://muckebox.home.example:99999",
+        "https://muckebox.home.example/?x=1",
+    ],
+)
+def test_invalid_public_url_is_fatal(url):
+    with pytest.raises(FatalConfigError, match="PUBLIC_URL"):
+        load_settings({**BASE, "PUBLIC_URL": url})

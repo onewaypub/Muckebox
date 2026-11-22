@@ -3,7 +3,8 @@
 """Start-up configuration from environment variables.
 
 Only what the web server needs before it can read anything else: where it
-listens (``LISTEN``, ``PORT``) and where it keeps its data (``DATA_DIR``).
+listens (``LISTEN``, ``PORT``), where it keeps its data (``DATA_DIR``) and,
+behind a reverse proxy, the address the browser uses (``PUBLIC_URL``).
 Everything else (room, volume limit, PIN) is set on the parents' page and
 saved in ``DATA_DIR`` (see :mod:`muckebox.settings`).
 """
@@ -15,6 +16,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DEFAULT_DATA_DIR = "/data"
 DEFAULT_PORT = 8484
@@ -50,6 +52,9 @@ class Settings:
     listen: str = LISTEN_ALL
     #: Names of old variables that are still set (never their values).
     legacy: tuple[str, ...] = ()
+    #: ``scheme://host[:port]`` under which a reverse proxy serves Muckebox,
+    #: e.g. ``https://muckebox.home.example``; None without a proxy.
+    public_origin: str | None = None
 
 
 def load_settings(environ: Mapping[str, str]) -> Settings:
@@ -57,7 +62,14 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
     port = _parse_port(environ.get("PORT", "").strip() or None)
     listen = _parse_listen(environ.get("LISTEN", "").strip() or None)
     legacy = tuple(name for name in LEGACY_VARIABLES if environ.get(name, "").strip())
-    return Settings(data_dir=data_dir_from(environ), port=port, listen=listen, legacy=legacy)
+    public_origin = _parse_public_url(environ.get("PUBLIC_URL", "").strip() or None)
+    return Settings(
+        data_dir=data_dir_from(environ),
+        port=port,
+        listen=listen,
+        legacy=legacy,
+        public_origin=public_origin,
+    )
 
 
 def data_dir_from(environ: Mapping[str, str]) -> Path:
@@ -79,6 +91,43 @@ def _parse_listen(raw: str | None) -> str:
             "LISTEN must be 'all' (whole network), 'localhost' (this computer only) "
             "or an IPv4 address of this host."
         ) from None
+
+
+def _parse_public_url(raw: str | None) -> str | None:
+    """The origin (``scheme://host[:port]``) of ``PUBLIC_URL``, or None if unset.
+
+    Behind a reverse proxy (e.g. HTTPS on its own host name) the browser's
+    ``Origin`` differs from the address Muckebox itself is called on; the
+    parents' page accepts changes from this origin as well.
+    """
+    if raw is None:
+        return None
+    try:
+        parts = urlsplit(raw)
+        port = parts.port  # raises ValueError for a malformed port
+    except ValueError:
+        parts, port = None, None
+    if (
+        parts is None
+        or parts.scheme.lower() not in ("http", "https")
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or parts.path not in ("", "/")
+        or parts.query
+        or parts.fragment
+    ):
+        raise FatalConfigError(
+            "PUBLIC_URL must be the address the browser uses for Muckebox, "
+            "e.g. https://muckebox.example.home (no path)."
+        )
+    scheme = parts.scheme.lower()
+    host = parts.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"  # IPv6
+    default_port = 443 if scheme == "https" else 80
+    netloc = host if port in (None, default_port) else f"{host}:{port}"
+    return f"{scheme}://{netloc}"
 
 
 def _parse_port(raw: str | None) -> int:
